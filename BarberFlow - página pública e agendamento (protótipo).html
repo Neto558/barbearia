@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BarberFlow - página pública e agendamento (protótipo)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Skip artifact shell — fixed styles served beside every artifact.
+   Tokens, utilities and components (basecoat 1.0 markup, no CDN); artifacts
+   override --accent for their own identity. */
+:root {
+  color-scheme: light dark;
+  --accent: #2563eb;
+  --accent-contrast: #ffffff;
+  --accent-text: color-mix(in srgb, var(--accent) 72%, #000);
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --text: #14171f;
+  --text-muted: #5b6472;
+  --border: rgba(20, 23, 31, 0.10);
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(20, 23, 31, 0.08);
+  --space: 16px;
+  --success: #0a7a35;
+  --danger: #c0262d;
+  --warning: #8a5300;
+}
+/* Theme resolution. Without data-theme the viewer's system preference decides,
+   as it always did. With it, the artifact's own choice wins in BOTH directions:
+   a page that hardcodes one palette must not be handed the opposite set of
+   tokens by the machine it happens to be opened on. The dark values appear
+   twice because a media query cannot be folded into a selector list.
+   The attribute sits inside :where() so these blocks keep the specificity of a
+   bare :root — the page's own <style> is linked after this file and must go on
+   overriding any token it wants, exactly as it could before. */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    --accent-text: color-mix(in srgb, var(--accent) 78%, #fff);
+    --bg: #101318;
+    --surface: #181c23;
+    --text: #eef1f6;
+    --text-muted: #9aa4b2;
+    --border: rgba(238, 241, 246, 0.12);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --success: #4ade80;
+    --danger: #f87171;
+    --warning: #fbbf24;
+  }
+}
+:root:where([data-theme="dark"]) {
+  color-scheme: dark;
+  --accent-text: color-mix(in srgb, var(--accent) 78%, #fff);
+  --bg: #101318;
+  --surface: #181c23;
+  --text: #eef1f6;
+  --text-muted: #9aa4b2;
+  --border: rgba(238, 241, 246, 0.12);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --success: #4ade80;
+  --danger: #f87171;
+  --warning: #fbbf24;
+}
+:root:where([data-theme="light"]) { color-scheme: light; }
+/* Pages generated before the shell had its own components still link the
+   basecoat CDN, which reads its own tokens and switches theme only on a
+   .dark class. Bridged to the shell's, whatever of it those pages use takes
+   the page's accent and follows the declared theme. Its --accent token is a
+   hover tint, renamed in its theme as --color-accent; the shell's --accent is
+   the brand colour, so the tint is derived from it here. */
+:root {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-contrast);
+  --secondary: color-mix(in srgb, var(--text) 7%, var(--surface));
+  --secondary-foreground: var(--text);
+  --muted: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --muted-foreground: var(--text-muted);
+  --color-accent: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --color-accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --input: var(--border);
+  --ring: var(--accent);
+}
+* { box-sizing: border-box; }
+/* The reset the pages were written against: they all linked basecoat, which
+   ships Tailwind's. Its components now live here, so the reset does too. */
+*, ::before, ::after, ::backdrop { margin: 0; padding: 0; border: 0 solid; }
+/* Preflight's rule too: without it a component class that sets display
+   (.alert, .card, .btn…) beats the hidden attribute and shows the element. */
+[hidden]:where(:not([hidden="until-found"])) { display: none !important; }
+.hidden { display: none !important; }
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+b, strong { font-weight: bolder; }
+ol, ul, menu { list-style: none; }
+svg, video, canvas, iframe { display: block; vertical-align: middle; }
+button, input, select, textarea { color: inherit; background-color: transparent; border-radius: 0; }
+table { border-collapse: collapse; }
+hr { height: 0; color: inherit; border-top-width: 1px; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; display: block; }
+
+.shell-container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+.shell-section { padding: calc(var(--space) * 2) 0; }
+.shell-grid { display: grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.shell-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: var(--space); }
+.shell-footer { padding: 24px 0 40px; color: var(--text-muted); font-size: 13px; }
+
+.shell-hero { padding: calc(var(--space) * 3) 0 calc(var(--space) * 2); }
+.shell-hero h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.15; margin: 0 0 10px; text-wrap: balance; }
+.shell-hero p { color: var(--text-muted); max-width: 60ch; margin: 0; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space);
+}
+
+.kpi { display: flex; flex-direction: column; gap: 4px; }
+.kpi .kpi-value { font-size: clamp(22px, 2.3vw, 28px); font-weight: 650; line-height: 1.1; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kpi .kpi-label { font-size: 13px; color: var(--text-muted); }
+.kpi .kpi-delta { font-size: 12.5px; font-weight: 600; }
+.kpi .kpi-delta.up { color: var(--success); }
+.kpi .kpi-delta.down { color: var(--danger); }
+
+table.shell-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.shell-table th {
+  text-align: left; font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+  color: var(--text-muted); font-weight: 600;
+}
+table.shell-table th, table.shell-table td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--border); }
+table.shell-table td.num, table.shell-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.shell-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+.chart-box { width: 100%; min-height: 220px; }
+.chart-box svg { width: 100%; height: auto; display: block; }
+.chart-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 12px; font-size: 12.5px; color: var(--text-muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.chart-legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.muted { color: var(--text-muted); }
+.accent { color: var(--accent-text); }
+.shell-badge, .eyebrow {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-text);
+}
+/* A pill keeps its content width inside flex and grid columns, which would
+   otherwise stretch it across the card; a centred parent still centres it. */
+.shell-badge, .eyebrow, .badge { width: fit-content; max-width: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-fade { animation: shell-fade 400ms ease both; }
+  @keyframes shell-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+
+/* Layout and type utilities: what the pages kept spelling in style="".
+   Spacing and type sizes follow Tailwind's scale; there is no Tailwind. */
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stack { display: flex; flex-direction: column; gap: var(--space); }
+.between { justify-content: space-between; }
+.grow { flex: 1 1 0; min-width: 0; }
+.cols-2, .cols-3, .cols-4, .cols-5 { display: grid; gap: var(--space); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) {
+  .cols-2, .cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) { .cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.gap-1 { gap: 4px; } .gap-2 { gap: 8px; } .gap-3 { gap: 12px; } .gap-4 { gap: 16px; } .gap-6 { gap: 24px; }
+.m-0 { margin: 0; }
+.mt-1 { margin-top: 4px; } .mt-2 { margin-top: 8px; } .mt-3 { margin-top: 12px; } .mt-4 { margin-top: 16px; } .mt-6 { margin-top: 24px; }
+.mb-1 { margin-bottom: 4px; } .mb-2 { margin-bottom: 8px; } .mb-3 { margin-bottom: 12px; } .mb-4 { margin-bottom: 16px; } .mb-6 { margin-bottom: 24px; }
+.p-2 { padding: 8px; } .p-3 { padding: 12px; } .p-4 { padding: 16px; } .p-6 { padding: 24px; }
+.text-xs { font-size: 12px; } .text-sm { font-size: 14px; } .text-base { font-size: 16px; }
+.text-lg { font-size: 18px; } .text-xl { font-size: 20px; line-height: 1.35; }
+.text-2xl { font-size: 24px; line-height: 1.25; } .text-3xl { font-size: 30px; line-height: 1.2; }
+.font-medium { font-weight: 500; } .font-semibold { font-weight: 600; } .font-bold { font-weight: 700; }
+.text-right { text-align: right; } .text-center { text-align: center; }
+.nowrap { white-space: nowrap; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.w-full { width: 100%; }
+.text-success { color: var(--success); } .text-danger { color: var(--danger); } .text-warning { color: var(--warning); }
+
+/* Components, with basecoat 1.0 markup (variants and sizes are data
+   attributes) and the shell tokens, so a page needs neither component CSS
+   nor a CSS framework. An older page that also links basecoat gets these
+   rules after it, over the same properties. */
+button, input, select, textarea { font: inherit; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: calc(var(--radius) - 2px);
+  background: var(--accent); color: var(--accent-contrast);
+  font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.btn:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.btn[data-variant="secondary"] { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.btn[data-variant="secondary"]:hover { background: color-mix(in srgb, var(--text) 14%, var(--surface)); }
+.btn[data-variant="outline"] { background: var(--surface); color: var(--text); border-color: var(--border); }
+.btn[data-variant="ghost"] { background: transparent; color: var(--text); }
+.btn[data-variant="outline"]:hover, .btn[data-variant="ghost"]:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.btn[data-variant="destructive"] { background: var(--danger); color: var(--bg); }
+.btn[data-variant="destructive"]:hover { background: color-mix(in srgb, var(--danger) 86%, var(--text)); }
+.btn[data-variant="link"] { height: auto; padding: 0; background: none; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.btn[data-size="sm"] { height: 30px; padding: 0 10px; font-size: 13px; }
+.btn[data-size="lg"] { height: 42px; padding: 0 20px; font-size: 15px; }
+.btn[data-size="icon"] { width: 36px; padding: 0; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border: 1px solid transparent; border-radius: 999px; background: var(--accent); color: var(--accent-contrast);
+  font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+}
+.badge[data-variant="secondary"] { background: color-mix(in srgb, var(--text) 8%, var(--surface)); color: var(--text); }
+.badge[data-variant="outline"] { background: transparent; color: var(--text); border-color: var(--border); }
+.badge[data-variant="destructive"] { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger); }
+
+.alert {
+  display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+.alert h2, .alert h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.alert p, .alert section { margin: 0; color: var(--text-muted); }
+.alert[data-variant="destructive"] { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); color: var(--danger); }
+
+.card {
+  display: flex; flex-direction: column; gap: 16px; padding: 20px 0;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+}
+.card > header, .card > section, .card > footer { padding: 0 20px; }
+.card > header { display: grid; gap: 4px; }
+.card > header h2, .card > header h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.card > header p { margin: 0; color: var(--text-muted); font-size: 14px; }
+.card > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.input {
+  width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+textarea.input { min-height: 84px; resize: vertical; }
+.input::placeholder { color: var(--text-muted); }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 14px; font-weight: 500; }
+.field [role="alert"] { color: var(--danger); font-size: 13px; }
+
+dialog.dialog {
+  width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 0;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px);
+  background: var(--surface); color: var(--text); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+dialog.dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+dialog.dialog > div { display: grid; gap: 16px; padding: 24px; }
+dialog.dialog header { display: grid; gap: 4px; }
+dialog.dialog header h2 { margin: 0; font-size: 18px; font-weight: 600; }
+dialog.dialog header p { margin: 0; color: var(--text-muted); font-size: 14px; }
+dialog.dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+.tabs { display: grid; gap: 12px; }
+.tabs > [role="tablist"] {
+  display: inline-flex; gap: 4px; width: fit-content; max-width: 100%; padding: 4px; overflow-x: auto;
+  border-radius: var(--radius); background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+.tabs [role="tab"] {
+  padding: 6px 12px; border: 0; border-radius: calc(var(--radius) - 4px); background: transparent;
+  color: var(--text-muted); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer;
+}
+.tabs [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tabs [role="tabpanel"][hidden] { display: none; }
+
+.accordion > details { border-bottom: 1px solid var(--border); }
+.accordion > details > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 0; font-weight: 500; list-style: none; cursor: pointer;
+}
+.accordion > details > summary::-webkit-details-marker { display: none; }
+.accordion > details > summary::after { content: "+"; color: var(--text-muted); font-size: 18px; line-height: 1; }
+.accordion > details[open] > summary::after { content: "\2212"; }
+.accordion > details > :not(summary) { margin: 0 0 14px; color: var(--text-muted); }
+
+.toaster {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; flex-direction: column-reverse; gap: 8px;
+  width: min(360px, calc(100vw - 32px)); pointer-events: none;
+}
+.toaster .toast { pointer-events: auto; transition: opacity 200ms ease, transform 200ms ease; }
+.toaster .toast[aria-hidden="true"] { opacity: 0; transform: translateY(8px); }
+.toaster .toast-content {
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); font-size: 13px;
+}
+.toaster .toast-content h2 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.toaster .toast-content p { margin: 0; color: var(--text-muted); }
+
+/* skipUI building blocks. */
+.skip-table-search { max-width: 320px; margin-bottom: 12px; }
+.skip-table-wrap { overflow-x: auto; }
+table.shell-table th[data-sort] { cursor: pointer; user-select: none; }
+table.shell-table th[aria-sort="ascending"]::after { content: " \25B2"; font-size: 9px; }
+table.shell-table th[aria-sort="descending"]::after { content: " \25BC"; font-size: 9px; }
+table.shell-table td.skip-table-empty { color: var(--text-muted); text-align: center; padding: 24px 0; }
+.skip-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+.toaster .toast[data-type="success"] .toast-content { border-left: 3px solid var(--success); }
+.toaster .toast[data-type="error"] .toast-content { border-left: 3px solid var(--danger); }
+
+</style>
+<script>
+/* Skip artifact shell — fixed helpers served beside every artifact. */
+(function () {
+  "use strict";
+
+  var fmt = {
+    num: function (v, opts) { return new Intl.NumberFormat("pt-BR", opts || {}).format(v); },
+    brl: function (v) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v); },
+    pct: function (v) { return new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(v); },
+    compact: function (v) { return new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v); },
+    brlCompact: function (v) { return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1 }).format(v); }
+  };
+
+  // axisLabels formats the five y-axis ticks in the unit the chart declared
+  // (percent, BRL or plain numbers), compact so long values never clip, with
+  // the fewest decimals that still print every tick exactly (1,5 mi, not 2 mi).
+  function axisLabels(format, ticks) {
+    function at(digits) {
+      var opts = { notation: "compact", maximumFractionDigits: digits };
+      if (format === "pct") opts = { style: "percent", maximumFractionDigits: digits };
+      else if (format === "brl") opts = { style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: digits };
+      var nf = new Intl.NumberFormat("pt-BR", opts);
+      return ticks.map(function (t) { return nf.format(t); });
+    }
+    for (var digits = 0; digits < 2; digits++) {
+      if (at(digits).join("|") === at(digits + 1).join("|")) return at(digits);
+    }
+    return at(2);
+  }
+
+  // yAxisPad formats the ticks and measures the left padding they need from
+  // the longest one; drawYAxis then draws the grid and the labels.
+  function yAxisPad(format, max) {
+    var labels = axisLabels(format, [0, max / 4, max / 2, (max * 3) / 4, max]);
+    var longest = labels.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+    return { labels: labels, padL: Math.max(40, Math.round(longest * 6.2) + 14) };
+  }
+  function drawYAxis(svg, axis, W, padR, padT, plotH) {
+    for (var g = 0; g <= 4; g++) {
+      var gy = padT + plotH - (plotH * g) / 4;
+      svg.appendChild(svgEl("line", { x1: axis.padL, y1: gy, x2: W - padR, y2: gy, stroke: "currentColor", "stroke-opacity": 0.08 }));
+      var lbl = svgEl("text", { x: axis.padL - 8, y: gy + 4, "text-anchor": "end", "font-size": 10, fill: mutedColor() });
+      lbl.textContent = axis.labels[g];
+      svg.appendChild(lbl);
+    }
+  }
+
+  // xLabelStep: show every k-th category label so labels never overlap, and
+  // always the last one (counted back from the end).
+  function xLabelStep(labels, step) {
+    var longest = labels.reduce(function (m, l) { return Math.max(m, String(l).length); }, 0);
+    return Math.max(1, Math.ceil((longest * 6.4 + 8) / Math.max(step, 1)));
+  }
+  function drawXLabel(svg, text, x, y, W, edgeGuard) {
+    var anchor = "middle";
+    var half = String(text).length * 3.2;
+    if (edgeGuard && x - half < 4) anchor = "start";
+    if (edgeGuard && x + half > W - 4) anchor = "end";
+    var tx = svgEl("text", { x: x, y: y, "text-anchor": anchor, "font-size": 11, fill: mutedColor() });
+    tx.textContent = text;
+    svg.appendChild(tx);
+  }
+  // categoryLines fits a bar's category name in its slot: one line, two lines
+  // split at a space, or cut with "…". A bar without its name can't be read, so
+  // categories are never skipped; null when the slot is too narrow for that.
+  function categoryLines(text, slot) {
+    var fit = Math.floor((slot - 6) / 6.4);
+    var s = String(text);
+    if (fit < 4) return null;
+    if (s.length <= fit) return [s];
+    var cut = function (t) { return t.length <= fit ? t : t.slice(0, fit - 1).trimEnd() + "…"; };
+    var best = -1;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === " " && (best < 0 || Math.abs(s.length / 2 - i) < Math.abs(s.length / 2 - best))) best = i;
+    }
+    if (best < 0) return [cut(s)];
+    return [cut(s.slice(0, best)), cut(s.slice(best + 1))];
+  }
+  function legend(el, items) {
+    var box = document.createElement("div");
+    box.className = "chart-legend";
+    items.forEach(function (it) {
+      var row = document.createElement("span");
+      var dot = document.createElement("i");
+      dot.style.background = it.color;
+      row.appendChild(dot);
+      row.appendChild(document.createTextNode((it.label || "") + (it.value ? " " : "")));
+      if (it.value) {
+        var v = document.createElement("b");
+        v.textContent = it.value;
+        row.appendChild(v);
+      }
+      box.appendChild(row);
+    });
+    resolve(el).appendChild(box);
+  }
+  var seriesPalette = ["#1baf7a", "#eda100", "#e34948", "#4a3aa7", "#e87ba4", "#0ea5b7"];
+
+  // format accepts a function OR one of the fmt names ("num" | "brl" | "pct").
+  // A page's function may return nothing or throw: the chart prints its
+  // number instead of taking the rest of the page script down with it.
+  function coerceFormat(spec) {
+    if (typeof spec === "function") {
+      return function (v) {
+        try {
+          var out = spec(v);
+          return out == null ? "" : String(out);
+        } catch (e) {
+          return fmt.num(v);
+        }
+      };
+    }
+    if (typeof spec === "string" && fmt[spec]) return fmt[spec];
+    return function (v) { return fmt.num(v); };
+  }
+
+  function accent() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#2563eb";
+  }
+  function mutedColor() {
+    return getComputedStyle(document.documentElement).getPropertyValue("--text-muted").trim() || "#5b6472";
+  }
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function frame(el, w, h) {
+    var svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, role: "img" });
+    el = resolve(el);
+    el.innerHTML = "";
+    el.appendChild(svg);
+    return svg;
+  }
+
+  // maxOf guards the axis scale: empty values would give -Infinity (truthy,
+  // so "|| 1" can't catch it) and a non-positive max would flip the chart.
+  // finite reads a chart value as a number, 0 when it is not one (NaN,
+  // Infinity, a stray string), so one bad value cannot blank the axis.
+  function finite(v) {
+    var n = +v;
+    return isFinite(n) ? n : 0;
+  }
+
+  function maxOf(values) {
+    var m = values.length ? Math.max.apply(null, values.map(finite)) : 0;
+    return m > 0 ? m : 1;
+  }
+
+  // labelsFor pads or trims the category names to the n points drawn: pages
+  // pass labels and values of different lengths, and one throw here loses
+  // every section the page renders after the chart.
+  function labelsFor(cfg, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(cfg.labels && cfg.labels[i] != null ? String(cfg.labels[i]) : "");
+    return out;
+  }
+
+  // niceMax rounds the scale up so the four grid steps land on round values
+  // (1, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 × 10^k) and the tick labels read exactly.
+  function niceMax(max) {
+    var raw = max / 4;
+    var mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    var res = raw / mag;
+    var steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+    var nice = steps.filter(function (s) { return s >= res - 1e-9; })[0];
+    return nice * mag * 4;
+  }
+
+  // bar(el, {labels:[], values:[], color?, format?}) — vertical bar chart.
+  function bar(el, cfg) {
+    var W = 640, H = 280, padB = 30, padT = 12, padR = 12;
+    var max = niceMax(maxOf(cfg.values));
+    var axis = yAxisPad(cfg.format, max);
+    var svg = frame(el, W, H);
+    var n = cfg.values.length;
+    var labels = labelsFor(cfg, n);
+    var plotW = W - axis.padL - padR;
+    var step = plotW / n, bw = Math.min(step * 0.62, 64);
+    var names = labels.map(function (l) { return categoryLines(l, step); });
+    var named = names.every(Boolean);
+    if (named && names.some(function (l) { return l.length > 1; })) padB = 42;
+    var plotH = H - padT - padB;
+    var color = cfg.color || accent();
+    var f = coerceFormat(cfg.format);
+    var every = xLabelStep(labels, step);
+    drawYAxis(svg, axis, W, padR, padT, plotH);
+    cfg.values.forEach(function (v, i) {
+      var bh = Math.max(0, (finite(v) / max) * plotH);
+      var x = axis.padL + i * step + (step - bw) / 2;
+      var y = padT + plotH - bh;
+      var r = svgEl("rect", { x: x, y: y, width: bw, height: bh, rx: 4, fill: (cfg.colors && cfg.colors[i]) || color });
+      var t = svgEl("title", {});
+      t.textContent = labels[i] + ": " + f(v);
+      r.appendChild(t);
+      svg.appendChild(r);
+      if (named) {
+        names[i].forEach(function (text, li) {
+          drawXLabel(svg, text, x + bw / 2, padT + plotH + 18 + li * 13, W, false);
+        });
+      } else if ((n - 1 - i) % every === 0) {
+        drawXLabel(svg, labels[i], x + bw / 2, H - 10, W, false);
+      }
+    });
+  }
+
+  // line(el, {labels:[], values:[] | series:[{label, values, color?}], color?, format?})
+  // — one line, or several series on one scale with a legend under the chart.
+  function line(el, cfg) {
+    var W = 640, H = 280, padB = 30, padT = 12, padR = 16;
+    var series = cfg.series && cfg.series.length
+      ? cfg.series
+      : [{ label: "", values: cfg.values || [], color: cfg.color }];
+    var all = [];
+    series.forEach(function (s) { all = all.concat(s.values || []); });
+    var max = niceMax(maxOf(all));
+    var axis = yAxisPad(cfg.format, max);
+    var svg = frame(el, W, H);
+    var n = series.reduce(function (m, s) { return Math.max(m, (s.values || []).length); }, 0);
+    var labels = labelsFor(cfg, n);
+    var plotW = W - axis.padL - padR, plotH = H - padT - padB;
+    var f = coerceFormat(cfg.format);
+    drawYAxis(svg, axis, W, padR, padT, plotH);
+    var xs = labels.map(function (_, i) { return axis.padL + (n === 1 ? plotW / 2 : (plotW * i) / (n - 1)); });
+    var every = xLabelStep(labels, n > 1 ? plotW / (n - 1) : plotW);
+    labels.forEach(function (label, i) {
+      if ((n - 1 - i) % every === 0) drawXLabel(svg, label, xs[i], H - 10, W, true);
+    });
+    var colors = series.map(function (s, si) {
+      return s.color || (si === 0 ? (cfg.color || accent()) : seriesPalette[(si - 1) % seriesPalette.length]);
+    });
+    series.forEach(function (s, si) {
+      var color = colors[si];
+      var pts = (s.values || []).map(function (v, i) { return [xs[i], padT + plotH - (finite(v) / max) * plotH]; });
+      var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+      svg.appendChild(svgEl("path", { d: d, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }));
+      pts.forEach(function (p, i) {
+        var c = svgEl("circle", { cx: p[0], cy: p[1], r: 3.5, fill: color });
+        var t = svgEl("title", {});
+        t.textContent = (s.label ? s.label + " · " : "") + labels[i] + ": " + f(s.values[i]);
+        c.appendChild(t);
+        svg.appendChild(c);
+      });
+    });
+    if (series.length > 1) {
+      legend(el, series.map(function (s, si) { return { label: s.label, color: colors[si] }; }));
+    }
+  }
+
+  // donut(el, {labels:[], values:[], colors?, format?, center?, centerLabel?, legend?})
+  // — donut with a short total in the centre (compact, in the declared unit)
+  // and, with legend: true, the labels and shares listed under it.
+  function donut(el, cfg) {
+    var W = 320, H = 280, cx = W / 2, cy = H / 2, R = 92, r = 58;
+    var svg = frame(el, W, H);
+    // At 100% of a wide container the donut outgrows the height pages give
+    // the box and spills over the next section: keep it at its own size.
+    svg.style.maxWidth = W + "px";
+    svg.style.margin = "0 auto";
+    var values = cfg.values.map(finite);
+    var labels = labelsFor(cfg, values.length);
+    var sum = values.reduce(function (a, b) { return a + b; }, 0);
+    var total = sum || 1;
+    var palette = cfg.colors || [accent()].concat(seriesPalette);
+    // The hover keeps the full value; the centre has room for a short one.
+    var full = coerceFormat(cfg.format);
+    var short = typeof cfg.format === "function" ? full : cfg.format === "brl" ? fmt.brlCompact : fmt.compact;
+    var a0 = -Math.PI / 2;
+    values.forEach(function (v, i) {
+      var a1 = a0 + (v / total) * Math.PI * 2;
+      var large = a1 - a0 > Math.PI ? 1 : 0;
+      var p = ["M", cx + R * Math.cos(a0), cy + R * Math.sin(a0),
+        "A", R, R, 0, large, 1, cx + R * Math.cos(a1), cy + R * Math.sin(a1),
+        "L", cx + r * Math.cos(a1), cy + r * Math.sin(a1),
+        "A", r, r, 0, large, 0, cx + r * Math.cos(a0), cy + r * Math.sin(a0), "Z"].join(" ");
+      var path = svgEl("path", { d: p, fill: palette[i % palette.length] });
+      var t = svgEl("title", {});
+      t.textContent = labels[i] + ": " + full(v) + " (" + fmt.pct(v / total) + ")";
+      path.appendChild(t);
+      svg.appendChild(path);
+      a0 = a1;
+    });
+    // A share chart has no total worth printing: without its own centre text
+    // the caption alone takes the middle.
+    var text = cfg.center != null ? String(cfg.center) : (cfg.format === "pct" ? "" : short(sum));
+    if (text) {
+      var size = text.length > 9 ? 14 : text.length > 7 ? 17 : 20;
+      var center = svgEl("text", { x: cx, y: cfg.centerLabel ? cy + 1 : cy + 6, "text-anchor": "middle", "font-size": size, "font-weight": 650, fill: "currentColor" });
+      center.textContent = text;
+      svg.appendChild(center);
+    }
+    if (cfg.centerLabel) {
+      var cap = svgEl("text", { x: cx, y: text ? cy + 19 : cy + 5, "text-anchor": "middle", "font-size": 11, fill: mutedColor() });
+      cap.textContent = cfg.centerLabel;
+      svg.appendChild(cap);
+    }
+    if (cfg.legend) {
+      legend(el, labels.map(function (label, i) {
+        return { label: label, color: palette[i % palette.length], value: fmt.pct(values[i] / total) };
+      }));
+    }
+  }
+
+  // ---- Page building blocks: what dashboards and small systems kept
+  // re-implementing — a searchable sortable table, a KPI row, tabs, toasts,
+  // dialogs, saved state and mock data. Every call is opt-in, so a page that
+  // brings its own versions keeps them.
+
+  function resolve(target) {
+    return typeof target === "string" ? document.querySelector(target) : target;
+  }
+
+  function node(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  function isNumberColumn(col) {
+    return col.align === "right" || col.format === "num" || col.format === "brl" || col.format === "pct";
+  }
+
+  function cellText(col, row) {
+    var value = row[col.key];
+    if (value == null) return "";
+    return col.format ? coerceFormat(col.format)(value) : String(value);
+  }
+
+  function compareValues(a, b) {
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), "pt-BR", { numeric: true });
+  }
+
+  // table(el, {columns, rows, search?, pageSize?, empty?, onRowClick?}) — a
+  // table.shell-table with sortable headers, an optional search box and
+  // pager. A column is {key, label, format?, align?, sortable? (true),
+  // render?(value, row) returning a Node (data set as text); a returned string
+  // is written with innerHTML, so only for fixed markup with no data}. Plain
+  // values are always set as text.
+  // Returns {setRows, rows}.
+  function table(target, cfg) {
+    var root = resolve(target);
+    var cols = cfg.columns || [];
+    var pageSize = cfg.pageSize || 0;
+    var state = { rows: (cfg.rows || []).slice(), query: "", key: null, dir: 1, page: 0 };
+    root.innerHTML = "";
+    if (cfg.search) {
+      var search = node("input", "input skip-table-search");
+      search.type = "search";
+      search.placeholder = typeof cfg.search === "string" ? cfg.search : "Buscar…";
+      search.setAttribute("aria-label", search.placeholder);
+      search.addEventListener("input", function () {
+        state.query = search.value.trim().toLowerCase();
+        state.page = 0;
+        draw();
+      });
+      root.appendChild(search);
+    }
+    var tableEl = node("table", "shell-table");
+    var headRow = node("tr");
+    var heads = cols.map(function (col) {
+      var th = node("th", isNumberColumn(col) ? "num" : "", col.label == null ? col.key : col.label);
+      th.scope = "col";
+      if (col.sortable !== false) {
+        var toggle = function () {
+          state.dir = state.key === col.key ? -state.dir : 1;
+          state.key = col.key;
+          draw();
+        };
+        th.setAttribute("data-sort", col.key);
+        th.tabIndex = 0;
+        th.addEventListener("click", toggle);
+        th.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
+        });
+      }
+      headRow.appendChild(th);
+      return th;
+    });
+    var thead = node("thead");
+    var tbody = node("tbody");
+    var wrap = node("div", "skip-table-wrap");
+    var pager = node("div", "skip-pager");
+    thead.appendChild(headRow);
+    tableEl.appendChild(thead);
+    tableEl.appendChild(tbody);
+    wrap.appendChild(tableEl);
+    root.appendChild(wrap);
+    if (pageSize) root.appendChild(pager);
+
+    function visibleRows() {
+      var rows = state.rows;
+      if (state.query) {
+        rows = rows.filter(function (row) {
+          return cols.some(function (col) { return cellText(col, row).toLowerCase().indexOf(state.query) >= 0; });
+        });
+      }
+      if (state.key) {
+        var key = state.key, dir = state.dir;
+        rows = rows.slice().sort(function (a, b) { return dir * compareValues(a[key], b[key]); });
+      }
+      return rows;
+    }
+
+    function drawRow(row) {
+      var tr = node("tr");
+      cols.forEach(function (col) {
+        var td = node("td", isNumberColumn(col) ? "num" : "");
+        if (!col.render) {
+          td.textContent = cellText(col, row);
+        } else {
+          var content = col.render(row[col.key], row);
+          if (content instanceof Node) td.appendChild(content);
+          else td.innerHTML = content == null ? "" : String(content);
+        }
+        tr.appendChild(td);
+      });
+      // The row stays a row (no role) and takes focus, so a keyboard reaches
+      // the same action; keys pressed on a control inside a cell are its own.
+      if (cfg.onRowClick) {
+        tr.style.cursor = "pointer";
+        tr.tabIndex = 0;
+        tr.addEventListener("click", function () { cfg.onRowClick(row); });
+        tr.addEventListener("keydown", function (e) {
+          if (e.target !== tr || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          cfg.onRowClick(row);
+        });
+      }
+      return tr;
+    }
+
+    function pagerButton(label, disabled, step) {
+      var button = node("button", "btn", label);
+      button.type = "button";
+      button.setAttribute("data-variant", "outline");
+      button.setAttribute("data-size", "sm");
+      button.disabled = disabled;
+      button.addEventListener("click", function () { state.page += step; draw(); });
+      return button;
+    }
+
+    function draw() {
+      var rows = visibleRows();
+      heads.forEach(function (th, i) {
+        if (cols[i].key === state.key) th.setAttribute("aria-sort", state.dir > 0 ? "ascending" : "descending");
+        else th.removeAttribute("aria-sort");
+      });
+      var pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+      state.page = Math.min(state.page, pages - 1);
+      var shown = pageSize ? rows.slice(state.page * pageSize, (state.page + 1) * pageSize) : rows;
+      tbody.innerHTML = "";
+      if (!shown.length) {
+        var empty = node("td", "skip-table-empty", cfg.empty || "Nenhum registro encontrado.");
+        empty.colSpan = cols.length;
+        tbody.appendChild(node("tr")).appendChild(empty);
+      }
+      shown.forEach(function (row) { tbody.appendChild(drawRow(row)); });
+      if (!pageSize) return;
+      pager.innerHTML = "";
+      var from = rows.length ? state.page * pageSize + 1 : 0;
+      pager.appendChild(node("span", "", from + "–" + Math.min(rows.length, (state.page + 1) * pageSize) + " de " + rows.length));
+      var nav = node("div", "row gap-2");
+      nav.appendChild(pagerButton("Anterior", state.page === 0, -1));
+      nav.appendChild(pagerButton("Próxima", state.page >= pages - 1, 1));
+      pager.appendChild(nav);
+    }
+
+    draw();
+    return {
+      setRows: function (rows) { state.rows = rows.slice(); draw(); },
+      rows: visibleRows
+    };
+  }
+
+  // kpis(el, [{label, value, format?, delta?, hint?}]) — KPI cards in a
+  // responsive grid; delta is a fraction (0.12 renders as ▲ 12%).
+  function kpis(target, items) {
+    var root = resolve(target);
+    root.innerHTML = "";
+    root.classList.add("shell-grid");
+    items.forEach(function (item) {
+      var card = node("div", "panel kpi");
+      card.appendChild(node("span", "kpi-label", item.label));
+      // Large money values go compact ("R$ 27,5 mi"): the full amount does
+      // not fit a KPI card at four per row.
+      var kpiFormat = item.format === "brl" && Math.abs(item.value) >= 1e6 ? fmt.brlCompact : (item.format ? coerceFormat(item.format) : null);
+      card.appendChild(node("span", "kpi-value", kpiFormat ? kpiFormat(item.value) : String(item.value)));
+      if (typeof item.delta === "number") {
+        var up = item.delta >= 0;
+        card.appendChild(node("span", "kpi-delta " + (up ? "up" : "down"), (up ? "▲ " : "▼ ") + fmt.pct(Math.abs(item.delta))));
+      }
+      if (item.hint) card.appendChild(node("span", "kpi-label", item.hint));
+      root.appendChild(card);
+    });
+  }
+
+  // badge(text, variant?) — a .badge node for table cells and lists;
+  // variant is "secondary" | "outline" | "destructive" (default: primary).
+  function badge(text, variant) {
+    var el = node("span", "badge", text);
+    if (variant) el.setAttribute("data-variant", variant);
+    return el;
+  }
+
+  // tabs(el) — wires one .tabs block: [role=tab] buttons inside
+  // [role=tablist], each with aria-controls naming its [role=tabpanel].
+  function tabs(target) {
+    var root = resolve(target);
+    var buttons = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));
+    function select(chosen) {
+      buttons.forEach(function (b) {
+        var on = b === chosen;
+        b.setAttribute("aria-selected", on ? "true" : "false");
+        b.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById(b.getAttribute("aria-controls"));
+        if (panel) panel.hidden = !on;
+      });
+    }
+    buttons.forEach(function (b, i) {
+      b.addEventListener("click", function () { select(b); });
+      b.addEventListener("keydown", function (e) {
+        var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        var next = buttons[(i + step + buttons.length) % buttons.length];
+        next.focus();
+        select(next);
+      });
+    });
+    select(buttons.filter(function (b) { return b.getAttribute("aria-selected") === "true"; })[0] || buttons[0]);
+  }
+
+  // toast(message, {type?: "success" | "error", title?, duration?}) — a
+  // .toast in a shared .toaster at the bottom of the page.
+  function toast(message, opts) {
+    opts = opts || {};
+    var toaster = document.querySelector(".toaster") || document.body.appendChild(node("div", "toaster"));
+    var item = node("div", "toast");
+    item.setAttribute("role", opts.type === "error" ? "alert" : "status");
+    item.setAttribute("aria-hidden", "true");
+    if (opts.type) item.setAttribute("data-type", opts.type);
+    var content = node("div", "toast-content");
+    var section = node("section");
+    if (opts.title) section.appendChild(node("h2", "", opts.title));
+    section.appendChild(node("p", "", message));
+    content.appendChild(section);
+    item.appendChild(content);
+    toaster.appendChild(item);
+    requestAnimationFrame(function () { item.setAttribute("aria-hidden", "false"); });
+    setTimeout(function () {
+      item.setAttribute("aria-hidden", "true");
+      setTimeout(function () { item.remove(); }, 400);
+    }, opts.duration || 3000);
+  }
+
+  // Dialogs are native <dialog class="dialog">: a [data-dialog-open="id"]
+  // anywhere opens one, a [data-dialog-close] inside closes it, and a click on
+  // its backdrop closes it too. Plain dialog.showModal()/close() still work.
+  document.addEventListener("click", function (e) {
+    var target = e.target;
+    if (!(target instanceof Element)) return;
+    var opener = target.closest("[data-dialog-open]");
+    if (opener) {
+      var dialog = document.getElementById(opener.getAttribute("data-dialog-open"));
+      if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+      return;
+    }
+    var closer = target.closest("[data-dialog-close]");
+    if (closer && closer.closest("dialog")) {
+      closer.closest("dialog").close();
+      return;
+    }
+    if (target.tagName === "DIALOG" && target.classList.contains("dialog") && target.open) target.close();
+  });
+
+  // store(key, fallback) — JSON state in localStorage that never throws (a
+  // private window or a full quota falls back to memory): {get, set, update}.
+  function store(key, fallback) {
+    var memory;
+    // Set while the last write did not reach localStorage: what is stored
+    // there is older than memory until a write goes through again.
+    var unsaved = false;
+    var initial = function () { return fallback === undefined ? undefined : JSON.parse(JSON.stringify(fallback)); };
+    function get() {
+      if (!unsaved) {
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw != null) return JSON.parse(raw);
+        } catch (e) { /* storage unavailable: memory below */ }
+      }
+      return memory !== undefined ? memory : initial();
+    }
+    function set(value) {
+      memory = value;
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        unsaved = false;
+      } catch (e) {
+        unsaved = true;
+      }
+      return value;
+    }
+    return { get: get, set: set, update: function (fn) { return set(fn(get())); } };
+  }
+
+  // mock — seeded random data, so a page asks for 90 days of numbers in one
+  // line instead of writing them out; the same seed gives the same data.
+  var FIRST = ["Ana", "Bruno", "Carla", "Diego", "Eduarda", "Felipe", "Gabriela", "Henrique", "Isabela", "João",
+    "Larissa", "Marcos", "Natália", "Otávio", "Paula", "Rafael", "Sofia", "Thiago", "Vanessa", "Lucas"];
+  var LAST = ["Silva", "Santos", "Oliveira", "Souza", "Pereira", "Costa", "Rodrigues", "Almeida", "Nascimento", "Lima",
+    "Araújo", "Fernandes", "Carvalho", "Gomes", "Martins", "Rocha", "Ribeiro", "Barbosa"];
+  var INITIALS = "ABCDEFGHIJLMNOPRSTV".split("");
+  var CITIES = ["São Paulo, SP", "Rio de Janeiro, RJ", "Belo Horizonte, MG", "Curitiba, PR", "Porto Alegre, RS",
+    "Salvador, BA", "Recife, PE", "Fortaleza, CE", "Brasília, DF", "Goiânia, GO", "Campinas, SP", "Florianópolis, SC",
+    "Manaus, AM", "Belém, PA", "Vitória, ES", "Natal, RN"];
+
+  function createMock(seed) {
+    var state = seed >>> 0;
+    var names = 0;
+    function random() {
+      state = (state + 0x6d2b79f5) >>> 0;
+      var t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    function int(min, max) { return min + Math.floor(random() * (max - min + 1)); }
+    function pick(list) { return list[Math.floor(random() * list.length)]; }
+    var mock = {
+      seed: function (value) { state = value >>> 0; names = 0; return mock; },
+      random: random,
+      int: int,
+      float: function (min, max, decimals) {
+        var factor = Math.pow(10, decimals == null ? 2 : decimals);
+        return Math.round((min + random() * (max - min)) * factor) / factor;
+      },
+      pick: pick,
+      chance: function (p) { return random() < p; },
+      // There are 360 first/last pairs. A page that draws until the name is
+      // new (do { … } while (used.has(name))) froze the tab past them, so
+      // later draws widen the space: a second surname after 200 (6,480), a
+      // middle initial after 4,000.
+      name: function () {
+        names++;
+        var middle = names > 4000 ? pick(INITIALS) + ". " : "";
+        return pick(FIRST) + " " + middle + (names > 200 ? pick(LAST) + " " : "") + pick(LAST);
+      },
+      city: function () { return pick(CITIES); },
+      // series(n, {start, trend, noise, min, decimals}) — a walk: each value
+      // moves by trend (fraction per step) plus up to ±noise of itself.
+      series: function (n, opts) {
+        opts = opts || {};
+        var value = opts.start == null ? 100 : opts.start;
+        var factor = Math.pow(10, opts.decimals || 0);
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          out.push(Math.max(opts.min == null ? 0 : opts.min, Math.round(value * factor) / factor));
+          value = value * (1 + (opts.trend || 0)) * (1 + (random() * 2 - 1) * (opts.noise == null ? 0.08 : opts.noise));
+        }
+        return out;
+      },
+      // dates(n, {end?, step?: "day" | "week" | "month"}) — ISO dates
+      // (YYYY-MM-DD), oldest first, ending at end (default: today).
+      dates: function (n, opts) {
+        opts = opts || {};
+        var end = opts.end ? new Date(opts.end) : new Date();
+        var out = [];
+        for (var i = n - 1; i >= 0; i--) {
+          var d = new Date(end.getTime());
+          if (opts.step === "month") d.setMonth(d.getMonth() - i);
+          else d.setDate(d.getDate() - i * (opts.step === "week" ? 7 : 1));
+          out.push(d.toISOString().slice(0, 10));
+        }
+        return out;
+      },
+      // rows(n, spec) — n objects; each spec value is a function(i), a list
+      // to pick from, or a constant.
+      rows: function (n, spec) {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          var row = {};
+          for (var key in spec) {
+            var value = spec[key];
+            row[key] = typeof value === "function" ? value(i) : Array.isArray(value) ? pick(value) : value;
+          }
+          out.push(row);
+        }
+        return out;
+      }
+    };
+    return mock;
+  }
+
+  window.skipShell = { fmt: fmt };
+  window.skipChart = { bar: bar, line: line, donut: donut };
+  window.skipUI = { table: table, kpis: kpis, badge: badge, tabs: tabs, toast: toast };
+  window.skipStore = store;
+  window.skipMock = createMock(20261022);
+})();
+
+</script>
+<style>
+:root {
+--accent: #c9a14a;
+--accent-text: #c9a14a;
+--accent-contrast: #0b0b0c;
+--bg: #0b0b0c;
+--surface: #1a1a1d;
+--text: #f5f5f5;
+--text-muted: #8a8a8f;
+--border: #2a2a2e;
+--radius: 8px;
+}
+html, body { background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .serif { font-family: 'Playfair Display', Georgia, serif; line-height: 1.15; letter-spacing: -.01em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.bf-header { position: sticky; top: 0; z-index: 50; background: rgba(11,11,12,0.6); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-bottom: 1px solid transparent; transition: background .3s, border-color .3s; }
+.bf-header.scrolled { background: rgba(11,11,12,0.85); border-bottom-color: rgba(201,161,74,.25); }
+.gold-divider { height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .6; border: 0; margin: 0; }
+.hero-full { position: relative; min-height: 92vh; display: flex; align-items: center; padding: 96px 0 72px; background: linear-gradient(180deg, rgba(11,11,12,.55) 0%, rgba(11,11,12,.92) 75%, #0b0b0c 100%), radial-gradient(circle at 80% 0%, rgba(201,161,74,.14), transparent 55%), #121214; overflow: hidden; }
+.hero-full .photo-bg { position: absolute; inset: 0; z-index: -1; opacity: .35; }
+.hero-full .photo-bg .photo-ph { height: 100%; aspect-ratio: auto; border: none; border-radius: 0; }
+.hero-title { font-size: clamp(2.6rem, 6vw, 4.6rem); font-weight: 700; margin: 0; }
+.hero-sub { font-size: clamp(1rem, 1.6vw, 1.15rem); color: var(--text-muted); max-width: 52ch; margin: 0; }
+.btn-gold { box-shadow: 0 6px 18px rgba(201,161,74,.22); }
+.btn-gold:active { transform: translateY(0); }
+.btn-ghost:hover { background: rgba(201,161,74,.06); }
+.features-strip { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: #0f0f11; }
+.features-strip .shell-container { display: grid; gap: 20px; grid-template-columns: 1fr; padding-top: 22px; padding-bottom: 22px; }
+@media (min-width: 720px) { .features-strip .shell-container { grid-template-columns: repeat(3,1fr); } }
+.feature { display: flex; align-items: center; gap: 12px; font-size: .92rem; }
+.feature .icon-tile { flex-shrink: 0; }
+.bf-header { position: sticky; top: 0; z-index: 50; }
+.bf-header-inner { min-height: 72px; }
+.bf-nav { display: flex; gap: 20px; }
+.bf-nav a { color: var(--text-muted); text-decoration: none; font-size: 0.9rem; transition: color .2s; }
+.bf-nav a:hover { color: var(--accent); }
+@media (max-width: 767px) { .bf-nav { display: none; } }
+.logo-circle { width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-family: 'Playfair Display', serif; }
+.btn-gold { background: var(--accent); color: var(--accent-contrast); border-radius: 8px; font-weight: 700; letter-spacing: .04em; border: none; padding: 12px 20px; cursor: pointer; transition: transform .15s, box-shadow .2s; }
+.btn-gold:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(201,161,74,.25); }
+.btn-gold:focus-visible, .btn-ghost:focus-visible, .slot:focus-visible, .day:focus-visible, input:focus-visible, .svc-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px 18px; cursor: pointer; transition: border-color .2s, color .2s; }
+.btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.hero-grid { display: grid; gap: 32px; align-items: center; }
+@media (min-width: 900px) { .hero-grid { grid-template-columns: 1.1fr 1fr; } }
+.photo-ph { background: linear-gradient(145deg, #222226, #121214); border: 1px dashed #3a3a40; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-muted); aspect-ratio: 4/3; width: 100%; }
+.eyebrow-pill { display: inline-block; border: 1px solid rgba(201,161,74,.4); color: var(--accent); border-radius: 999px; padding: 4px 12px; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; }
+.placeholder-tag { color: var(--accent); font-weight: 600; }
+.section { padding: 96px 0; border-top: 1px solid var(--border); }
+.section-title { font-size: clamp(1.8rem, 3.5vw, 2.4rem); margin: 0; font-weight: 700; }
+.section-sub { color: var(--text-muted); font-size: 1rem; margin: 10px 0 0; max-width: 60ch; }
+.grid-cards { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.card-bf { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; box-shadow: 0 4px 18px rgba(0,0,0,.25); transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease; }
+.card-bf:hover { transform: translateY(-4px); border-color: rgba(201,161,74,.45); box-shadow: 0 14px 34px rgba(0,0,0,.4); }
+.port-item { cursor: pointer; text-align: left; background: none; padding: 0; color: inherit; width: 100%; overflow: hidden; position: relative; }
+.port-item .photo-ph { aspect-ratio: 1/1; border-radius: 12px 12px 0 0; border: none; }
+.port-item .port-caption { padding: 12px 16px 14px; }
+.port-item .port-overlay { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 16px; background: linear-gradient(180deg, transparent 40%, rgba(11,11,12,.92)); opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+.port-item:hover .port-overlay, .port-item:focus-visible .port-overlay { opacity: 1; }
+.port-item.card-bf { padding: 0; }
+.port-item .photo-ph { border-radius: 12px 12px 0 0; }
+.svc-card { cursor: pointer; display: flex; flex-direction: column; gap: 10px; }
+.svc-section-head { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 40px; }
+.svc-eyebrow { color: var(--accent); font-size: .75rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+.svc-grid { display: grid; gap: 24px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .svc-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .svc-grid { grid-template-columns: repeat(3, 1fr); } }
+.svc-item { position: relative; display: flex; flex-direction: column; gap: 16px; background: #1f1f23; border: 1px solid var(--border); border-radius: 12px; padding: 28px 24px 24px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease; opacity: 0; transform: translateY(18px); }
+.svc-item.in { opacity: 1; transform: none; }
+.svc-item:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 16px 36px rgba(0,0,0,.45), 0 0 0 1px rgba(201,161,74,.25); }
+.svc-item.featured::before { content: "Mais escolhido"; position: absolute; top: 0; left: 0; right: 0; background: var(--accent); color: var(--accent-contrast); font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; text-align: center; padding: 6px 0; }
+.svc-item.featured { padding-top: 46px; }
+.svc-ico { width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(201,161,74,.5); color: var(--accent); display: grid; place-items: center; }
+.svc-ico svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.svc-name { font-size: 1.2rem; font-weight: 700; color: var(--text); margin: 0; }
+.svc-desc { color: var(--text-muted); font-size: .92rem; margin: 0; }
+.svc-dur { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: .85rem; }
+.svc-dur svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.svc-price-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+.svc-price { font-size: 1.6rem; font-weight: 700; color: var(--accent); line-height: 1; }
+.svc-tag { font-size: .68rem; color: var(--text-muted); letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.svc-note { color: var(--text-muted); font-size: .8rem; margin: -6px 0 0; }
+.svc-btn { width: 100%; background: transparent; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; font-weight: 700; letter-spacing: .04em; cursor: pointer; transition: background .2s, color .2s; }
+.svc-btn:hover { background: var(--accent); color: var(--accent-contrast); }
+.svc-footnote { color: var(--text-muted); font-size: .85rem; margin-top: 32px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .svc-item { opacity: 1; transform: none; transition: none; } }
+.svc-card .price { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+.svc-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 12px 30px rgba(201,161,74,.12); }
+.svc-card .meta { color: var(--text-muted); font-size: .85rem; }
+.svc-card .svc-icon { width: 40px; height: 40px; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+*, *::before, *::after { animation: none !important; transition: none !important; }
+.reveal { opacity: 1; transform: none; }
+}
+.lightbox { border: none; background: transparent; padding: 0; max-width: 92vw; }
+.lightbox::backdrop { background: rgba(0,0,0,.85); }
+.lightbox-inner { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; width: min(560px, 90vw); }
+.modal { border: none; background: transparent; padding: 0; width: min(640px, 94vw); max-height: 92vh; }
+.modal::backdrop { background: rgba(0,0,0,.75); }
+.modal-inner { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; max-height: 92vh; overflow-y: auto; }
+.steps { display: flex; gap: 6px; margin-bottom: 22px; }
+.step-dot { flex: 1; height: 3px; background: var(--border); border-radius: 4px; transition: background .4s ease, box-shadow .4s ease; }
+.step-dot.on { background: var(--accent); box-shadow: 0 0 10px rgba(201,161,74,.35); }
+.step-label { font-size: .75rem; color: var(--text-muted); margin-bottom: 4px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.cal-head { font-size: .72rem; color: var(--text-muted); text-align: center; padding: 4px 0; }
+.day { aspect-ratio: 1; border-radius: 10px; border: 1px solid transparent; background: #232327; color: var(--text); cursor: pointer; font-size: .9rem; transition: background .2s, border-color .2s, transform .15s; }
+.day:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.day.available { background: rgba(201,161,74,.12); color: var(--accent); font-weight: 600; }
+.day.selected { background: var(--accent); color: var(--accent-contrast); }
+.day.today:not(.selected) { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.day:disabled { background: transparent; color: #6a6a72; text-decoration: line-through; cursor: not-allowed; opacity: .55; }
+.day.empty { visibility: hidden; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.slot { padding: 11px 6px; border-radius: 10px; border: 1px solid var(--border); background: #232327; color: var(--text); cursor: pointer; font-size: .9rem; transition: border-color .2s, background .2s, transform .15s; }
+.slot:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.slot.selected { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); font-weight: 700; box-shadow: 0 6px 16px rgba(201,161,74,.25); }
+.slot:disabled { color: #6a6a72; text-decoration: line-through; cursor: not-allowed; background: transparent; opacity: .55; }
+.success-icon { width: 72px; height: 72px; border-radius: 50%; margin: 0 auto 14px; background: rgba(201,161,74,.14); color: var(--accent); display: grid; place-items: center; box-shadow: 0 0 0 0 rgba(201,161,74,.5); animation: pop .6s cubic-bezier(.2,.9,.3,1.3) both, ring 1.6s ease-out .4s 2; }
+.success-icon svg { width: 34px; height: 34px; stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw .6s ease .35s forwards; }
+@keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes ring { from { box-shadow: 0 0 0 0 rgba(201,161,74,.5); } to { box-shadow: 0 0 0 18px rgba(201,161,74,0); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px 18px; }
+.notice { background: rgba(201,161,74,.08); border: 1px solid rgba(201,161,74,.3); color: var(--text); border-radius: var(--radius); padding: 10px 14px; font-size: .85rem; }
+.field-bf { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field-bf label { font-size: .9rem; font-weight: 500; }
+.field-bf input { background: #111114; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; font-size: 1rem; }
+.field-bf input[aria-invalid="true"] { border-color: #e5484d; }
+.helper { color: var(--text-muted); font-size: .8rem; }
+.err { color: #ff8a8f; font-size: .8rem; min-height: 1em; }
+.spinner { width: 18px; height: 18px; border: 2px solid rgba(0,0,0,.3); border-top-color: var(--accent-contrast); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; vertical-align: middle; margin-right: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.summary-row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: .95rem; }
+.summary-row span:first-child { color: var(--text-muted); }
+.fade-in { animation: fadeIn .4s ease both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.footer-bf { border-top: 1px solid var(--border); padding: 56px 0; background: #09090a; }
+.footer-bf a { color: var(--text-muted); text-decoration: none; }
+.footer-bf a:hover { color: var(--accent); }
+.icon { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.icon-tile { width: 40px; height: 40px; border-radius: 8px; background: rgba(201,161,74,.12); color: var(--accent); display: grid; place-items: center; }
+.muted { color: var(--text-muted); }
+.gold { color: var(--accent); }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.pill-live { background: rgba(201,161,74,.12); color: var(--accent); border-radius: 999px; padding: 4px 10px; font-size: .75rem; }
+.shell-footer { color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<header class="bf-header" id="siteHeader">
+<div class="shell-container row between bf-header-inner">
+<div class="row" style="gap:12px;">
+<div class="logo-circle" aria-hidden="true">BF</div>
+<div>
+<div class="serif" style="font-weight:700;">[Nome do Barbeiro]</div>
+<div class="muted" style="font-size:.75rem;">[Nome da Barbearia]</div>
+</div>
+</div>
+<nav class="bf-nav" aria-label="Navegação principal">
+<a href="#inicio">Início</a>
+<a href="#portfolio">Portfólio</a>
+<a href="#servicos">Serviços</a>
+<a href="#agendar" data-open-booking>Agendar</a>
+</nav>
+<button class="btn-gold" data-open-booking style="font-size:.8rem;">AGENDAR MEU CORTE</button>
+</div>
+</header>
+
+<main>
+<section class="hero-full" id="inicio">
+<div class="photo-bg" aria-hidden="true">
+<div class="photo-ph">
+<svg class="icon" viewBox="0 0 24 24" style="width:40px;height:40px;"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>
+<span>Foto de destaque</span>
+</div>
+</div>
+<div class="shell-container stack" style="gap:22px; max-width:760px;">
+<span class="eyebrow-pill">Agendamento online • Protótipo</span>
+<h1 class="hero-title serif">[Nome da Barbearia]</h1>
+<p class="hero-sub">[Frase de apresentação da barbearia — ex.: cortes precisos, atendimento de quem entende do assunto.]</p>
+<div class="row" style="gap:14px; margin-top:6px;">
+<button class="btn-gold" data-open-booking style="padding:14px 26px;">AGENDAR MEU CORTE</button>
+<a href="#portfolio" class="btn-ghost" style="text-decoration:none; padding:13px 24px;">Ver portfólio</a>
+</div>
+<p class="helper">Atendimento de segunda a sábado. Escolha serviço, data e horário em menos de um minuto.</p>
+</div>
+</section>
+
+<div class="features-strip" aria-label="Diferenciais do sistema">
+<div class="shell-container">
+<div class="feature"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span>Agendamento online</span></div>
+<div class="feature"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Horários em tempo real</span></div>
+<div class="feature"><span class="icon-tile"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span>WhatsApp integrado</span></div>
+</div>
+</div>
+
+<section class="section" id="portfolio">
+<div class="shell-container">
+<div class="row between" style="margin-bottom:8px;">
+<div>
+<h2 class="section-title serif">MEU PORTFÓLIO</h2>
+<p class="section-sub">Cortes e barbas realizados. Toque em uma foto para ampliar.</p>
+</div>
+<span class="pill-live">6 trabalhos</span>
+</div>
+<div class="grid-cards" id="portfolioGrid"></div>
+</div>
+</section>
+
+<section class="section" id="servicos">
+<div class="shell-container">
+<div class="svc-section-head">
+<span class="svc-eyebrow">NOSSOS SERVIÇOS</span>
+<h2 class="section-title serif">SERVIÇOS</h2>
+<p class="section-sub">Cortes e tratamentos pensados para o seu estilo, com atendimento de quem entende do assunto.</p>
+</div>
+<div class="svc-grid" id="servicesGrid"></div>
+<p class="svc-footnote">Valores de exemplo. Os preços reais serão definidos pela barbearia.</p>
+</div>
+</section>
+</main>
+
+<footer class="footer-bf">
+<div class="shell-container stack" style="gap:20px;">
+<div class="grid-cards" style="grid-template-columns: repeat(auto-fill, minmax(240px,1fr));">
+<div class="row"><div class="icon-tile"><svg class="icon" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></div><div><div style="font-weight:600;">Endereço</div><div class="muted">[Endereço da barbearia]</div></div></div>
+<div class="row"><div class="icon-tile"><svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><div><div style="font-weight:600;">WhatsApp</div><div class="muted">[WhatsApp]</div></div></div>
+<div class="row"><div class="icon-tile"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></svg></div><div><div style="font-weight:600;">Instagram</div><div class="muted">[@instagram]</div></div></div>
+</div>
+<div class="shell-footer row between" style="border-top:1px solid var(--border); padding-top:16px;">
+<span>© BarberFlow • Protótipo de front-end</span>
+<span>Segunda a sábado • [Horário de funcionamento]</span>
+</div>
+</div>
+</footer>
+
+<!-- Lightbox -->
+<dialog class="lightbox" id="lightbox" aria-labelledby="lbTitle">
+<div class="lightbox-inner">
+<div class="row between" style="margin-bottom:10px;">
+<strong id="lbTitle">Trabalho</strong>
+<button class="btn-ghost" id="lbClose" aria-label="Fechar">✕</button>
+</div>
+<div class="photo-ph" id="lbPhoto" style="aspect-ratio:1/1;"></div>
+<p class="helper" style="margin-top:10px;" id="lbCaption"></p>
+</div>
+</dialog>
+
+<!-- Booking flow -->
+<dialog class="modal" id="booking" aria-labelledby="bookTitle">
+<div class="modal-inner">
+<div class="row between" style="margin-bottom:6px;">
+<h2 class="serif" id="bookTitle" style="margin:0; font-size:1.4rem;">Agendar meu corte</h2>
+<button class="btn-ghost" data-close-booking aria-label="Fechar agendamento">✕</button>
+</div>
+<p class="helper" style="margin-bottom:14px;">Protótipo: disponibilidade simulada. Os horários são fictícios para demonstrar o fluxo.</p>
+<div class="steps" aria-hidden="true">
+<div class="step-dot" data-step-dot="1"></div>
+<div class="step-dot" data-step-dot="2"></div>
+<div class="step-dot" data-step-dot="3"></div>
+<div class="step-dot" data-step-dot="4"></div>
+<div class="step-dot" data-step-dot="5"></div>
+</div>
+<div id="bookingBody"></div>
+</div>
+</dialog>
+
+<script>
+/* ============================================================
+   DADOS MOCK — substituir por dados reais (Supabase / tabela services)
+   ============================================================ */
+const SERVICES = [
+{ id: "corte", name: "Corte masculino", desc: "Corte na tesoura ou máquina com acabamento e finalização.", price: 45, duration: 30, icon: "scissors" },
+{ id: "barba", name: "Barba com toalha quente", desc: "Modelagem, toalha quente e hidratação para a barba.", price: 35, duration: 30, icon: "razor" },
+{ id: "combo", name: "Corte + barba", desc: "O combo clássico para sair renovado do atendimento.", price: 70, duration: 60, icon: "combo", featured: true },
+{ id: "pigmentacao", name: "Pigmentação", desc: "Preenchimento de falhas na barba e no cabelo com efeito natural.", price: 60, duration: 45, icon: "drop" },
+{ id: "sobrancelha", name: "Sobrancelha", desc: "Design e alinhamento para um acabamento limpo e harmonioso.", price: 15, duration: 15, icon: "eye" },
+{ id: "premium", name: "Combo premium", desc: "Pacote completo: corte, barba, sobrancelha e hidratação.", price: 110, duration: 90, icon: "crown", note: "Pacote completo: inclui todos os serviços acima." }
+];
+const SVC_ICONS = {
+scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.12 8.12L12 12M20 4L8.12 15.88M14.8 14.8L20 20"/>',
+razor: '<path d="M4 20l16-16"/><path d="M7 17l3 3"/><circle cx="16" cy="8" r="2"/>',
+combo: '<path d="M6 3l12 12M18 3L6 15"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/>',
+drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'
+};
+
+const PORTFOLIO = [
+{ title: "Degradê baixo", caption: "Foto do portfólio — legenda de exemplo" },
+{ title: "Corte texturizado", caption: "Foto do portfólio — legenda de exemplo" },
+{ title: "Barba desenhada", caption: "Foto do portfólio — legenda de exemplo" },
+{ title: "Undercut", caption: "Foto do portfólio — legenda de exemplo" },
+{ title: "Clássico executivo", caption: "Foto do portfólio — legenda de exemplo" },
+{ title: "Platinado", caption: "Foto do portfólio — legenda de exemplo" }
+];
+
+const WHATSAPP_NUMBER = "5500000000000"; // [WhatsApp] placeholder
+const OPEN_DAYS = [1,2,3,4,5,6]; // seg..sab (0 = domingo bloqueado)
+const SLOT_START = 9*60, SLOT_END = 19*60, LUNCH_START = 12*60, LUNCH_END = 13*60, SLOT_STEP = 30;
+
+/* ============================================================
+   STORAGE — disponibilidade simulada.
+   TODO Supabase: substituir por tabela `appointments` com
+   restrição UNIQUE (barber_id, date, time) + RLS, e checar
+   não duplicidade no insert (ON CONFLICT / RPC transacional).
+   Supabase Storage para as fotos do portfólio.
+   Supabase Auth quando houver login de cliente/barbeiro.
+   ============================================================ */
+const bookingsStore = window.skipStore("barberflow_bookings_v1", []);
+
+function isBooked(dateKey, timeStr) {
+return bookingsStore.get().some(b => b.date === dateKey && b.time === timeStr);
+}
+function saveBooking(b) {
+// Regra de não duplicidade (protótipo): verificar antes de gravar.
+if (isBooked(b.date, b.time)) return false;
+bookingsStore.update(list => [...list, b]);
+return true;
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const pad = n => String(n).padStart(2, "0");
+const fmtDateKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtBR = d => d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+const minutesToStr = m => `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+const money = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+function sanitizeText(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+/* ============================================================
+   PORTFÓLIO + LIGHTBOX
+   ============================================================ */
+const photoIcon = `<svg class="icon" viewBox="0 0 24 24" style="width:32px;height:32px;"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>`;
+
+function renderPortfolio() {
+const grid = document.getElementById("portfolioGrid");
+grid.innerHTML = PORTFOLIO.map((p, i) => `
+<button class="card-bf port-item" data-index="${i}" aria-label="Ampliar ${sanitizeText(p.title)}">
+<div class="photo-ph">${photoIcon}<span>Foto do portfólio</span></div>
+<div class="port-overlay"><span style="font-size:.85rem;">${sanitizeText(p.caption)}</span></div>
+<div class="port-caption"><div style="font-weight:600;">${sanitizeText(p.title)}</div><div class="muted" style="font-size:.8rem;">[Legenda do trabalho]</div></div>
+</button>`).join("");
+grid.querySelectorAll(".port-item").forEach(btn => btn.addEventListener("click", () => openLightbox(+btn.dataset.index)));
+}
+
+const lb = document.getElementById("lightbox");
+function openLightbox(i) {
+const p = PORTFOLIO[i];
+document.getElementById("lbTitle").textContent = p.title;
+document.getElementById("lbCaption").textContent = p.caption;
+lb.showModal();
+}
+document.getElementById("lbClose").addEventListener("click", () => lb.close());
+lb.addEventListener("click", e => { if (e.target === lb) lb.close(); }); // clique fora
+// Esc é nativo do <dialog>
+
+/* ============================================================
+   SERVIÇOS
+   ============================================================ */
+function renderServices() {
+const grid = document.getElementById("servicesGrid");
+grid.innerHTML = SERVICES.map(s => `
+<article class="svc-item ${s.featured ? 'featured' : ''}">
+<span class="svc-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${SVC_ICONS[s.icon] || ''}</svg></span>
+<h3 class="svc-name">${sanitizeText(s.name)}</h3>
+<p class="svc-desc">${sanitizeText(s.desc)}</p>
+${s.note ? `<p class="svc-note">${sanitizeText(s.note)}</p>` : ''}
+<div class="svc-dur"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${s.duration} min</span></div>
+<div class="svc-price-row">
+<div><span class="svc-price">${money(s.price)}</span></div>
+<span class="svc-tag">Exemplo</span>
+</div>
+<button class="svc-btn" data-choose="${s.id}">Agendar</button>
+</article>`).join("");
+grid.querySelectorAll("[data-choose]").forEach(b => b.addEventListener("click", () => openBooking(b.dataset.choose)));
+}
+
+/* ============================================================
+   FLUXO DE AGENDAMENTO
+   ============================================================ */
+const booking = { step: 1, service: null, date: null, time: null, name: "", phone: "", confirmed: null };
+const bookingDialog = document.getElementById("booking");
+const body = document.getElementById("bookingBody");
+let calMonth = new Date(); calMonth.setDate(1);
+
+function openBooking(preselect) {
+booking.step = 1; booking.service = preselect ? SERVICES.find(s => s.id === preselect) : null;
+booking.date = null; booking.time = null; booking.confirmed = null;
+calMonth = new Date(); calMonth.setDate(1);
+renderStep();
+bookingDialog.showModal();
+}
+document.querySelectorAll("[data-open-booking]").forEach(el => el.addEventListener("click", e => { e.preventDefault(); openBooking(null); }));
+bookingDialog.querySelector("[data-close-booking]").addEventListener("click", () => bookingDialog.close());
+
+function updateSteps() {
+document.querySelectorAll("[data-step-dot]").forEach(d => d.classList.toggle("on", +d.dataset.stepDot <= booking.step));
+}
+
+function renderStep() {
+updateSteps();
+if (booking.step === 1) renderService();
+else if (booking.step === 2) renderCalendar();
+else if (booking.step === 3) renderSlots();
+else if (booking.step === 4) renderForm();
+else if (booking.step === 5) renderSummary();
+else if (booking.step === 6) renderSuccess();
+}
+
+function stepHeader(n, title, sub) {
+return `<div class="step-label">Etapa ${n} de 5</div>
+<h3 class="serif" style="margin:0 0 4px; font-size:1.2rem;">${title}</h3>
+<p class="muted" style="margin:0 0 16px; font-size:.9rem;">${sub}</p>`;
+}
+
+/* Etapa 1 — serviço */
+function renderService() {
+body.innerHTML = `<div class="fade-in">${stepHeader(1, "Escolha o serviço", "Selecione o que você quer fazer hoje.")}
+<div class="stack">${SERVICES.map(s => `
+<button class="card-bf svc-card ${booking.service?.id===s.id?'selected':''}" data-pick="${s.id}" style="text-align:left; cursor:pointer;">
+<div class="row between"><strong>${sanitizeText(s.name)}</strong><span class="price" style="font-size:1rem;">${money(s.price)}</span></div>
+<div class="meta">⏱ ${s.duration} min • Valor de exemplo</div>
+</button>`).join("")}</div>
+<div class="row between" style="margin-top:18px;">
+<span class="helper">Passo 1 de 5</span>
+<button class="btn-gold" id="nextBtn" ${booking.service?'':'disabled style="opacity:.4;cursor:not-allowed;"'}>Continuar</button>
+</div></div>`;
+body.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => {
+booking.service = SERVICES.find(s => s.id === b.dataset.pick); renderService();
+}));
+document.getElementById("nextBtn").addEventListener("click", () => { if (booking.service) { booking.step = 2; renderStep(); } });
+}
+
+/* Etapa 2 — calendário */
+function renderCalendar() {
+const year = calMonth.getFullYear(), month = calMonth.getMonth();
+const today = new Date(); today.setHours(0,0,0,0);
+const first = new Date(year, month, 1).getDay();
+const days = new Date(year, month+1, 0).getDate();
+const monthName = calMonth.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+let cells = ["D","S","T","Q","Q","S","S"].map(d => `<div class="cal-head">${d}</div>`).join("");
+for (let i = 0; i < first; i++) cells += `<div class="day empty"></div>`;
+for (let d = 1; d <= days; d++) {
+const date = new Date(year, month, d);
+const past = date < today;
+const closed = !OPEN_DAYS.includes(date.getDay());
+const disabled = past || closed;
+const sel = booking.date && fmtDateKey(booking.date) === fmtDateKey(date);
+const hasAvail = !disabled && hasFreeSlot(date);
+cells += `<button class="day ${hasAvail?'available':''} ${sel?'selected':''}" data-date="${fmtDateKey(date)}" ${disabled||!hasAvail?'disabled':''} aria-label="${d} de ${monthName}${disabled?' indisponível':''}">${d}</button>`;
+}
+body.innerHTML = `<div class="fade-in">${stepHeader(2, "Escolha a data", "Dias destacados têm horários livres. Atendemos de segunda a sábado.")}
+<div class="row between" style="margin-bottom:10px;">
+<button class="btn-ghost" id="prevM" aria-label="Mês anterior">‹</button>
+<strong class="serif" style="text-transform:capitalize;">${monthName}</strong>
+<button class="btn-ghost" id="nextM" aria-label="Próximo mês">›</button>
+</div>
+<div class="cal">${cells}</div>
+<div class="row" style="margin-top:12px; font-size:.8rem;" >
+<span class="pill-live">● Disponível</span><span class="muted">Cinza = sem atendimento</span>
+</div>
+<div class="row between" style="margin-top:18px;">
+<button class="btn-ghost" id="backBtn">Voltar</button>
+<button class="btn-gold" id="nextBtn" ${booking.date?'':'disabled style="opacity:.4;cursor:not-allowed;"'}>Continuar</button>
+</div></div>`;
+document.getElementById("prevM").addEventListener("click", () => { calMonth.setMonth(calMonth.getMonth()-1); renderCalendar(); });
+document.getElementById("nextM").addEventListener("click", () => { calMonth.setMonth(calMonth.getMonth()+1); renderCalendar(); });
+body.querySelectorAll(".day[data-date]").forEach(b => b.addEventListener("click", () => {
+const [y,m,d] = b.dataset.date.split("-").map(Number);
+booking.date = new Date(y, m-1, d); booking.time = null; renderCalendar();
+}));
+document.getElementById("backBtn").addEventListener("click", () => { booking.step = 1; renderStep(); });
+document.getElementById("nextBtn").addEventListener("click", () => { if (booking.date) { booking.step = 3; renderStep(); } });
+}
+
+function slotList(date) {
+const list = [];
+for (let m = SLOT_START; m < SLOT_END; m += SLOT_STEP) {
+if (m >= LUNCH_START && m < LUNCH_END) continue;
+list.push(m);
+}
+return list;
+}
+function slotStatus(date, m) {
+const timeStr = minutesToStr(m);
+const now = new Date();
+const isToday = fmtDateKey(date) === fmtDateKey(now);
+if (isToday && m <= now.getHours()*60 + now.getMinutes()) return "past";
+if (isBooked(fmtDateKey(date), timeStr)) return "busy";
+return "free";
+}
+function hasFreeSlot(date) {
+return slotList(date).some(m => slotStatus(date, m) === "free");
+}
+
+/* Etapa 3 — horários */
+function renderSlots() {
+const dateLabel = fmtBR(booking.date);
+const cells = slotList(booking.date).map(m => {
+const t = minutesToStr(m);
+const st = slotStatus(booking.date, m);
+const label = st === "busy" ? "Indisponível" : st === "past" ? "Passou" : t;
+const dis = st !== "free";
+return `<button class="slot ${booking.time===t?'selected':''}" data-time="${t}" ${dis?'disabled':''} aria-label="${t} ${dis?'indisponível':'disponível'}">${label}</button>`;
+}).join("");
+body.innerHTML = `<div class="fade-in">${stepHeader(3, "Escolha o horário", `${sanitizeText(dateLabel)} • intervalos de 30 min`)}
+<div class="notice" style="margin-bottom:12px;">Protótipo: disponibilidade simulada. Almoço 12:00–13:00 bloqueado.</div>
+<div class="slots">${cells}</div>
+<div class="row between" style="margin-top:18px;">
+<button class="btn-ghost" id="backBtn">Voltar</button>
+<button class="btn-gold" id="nextBtn" ${booking.time?'':'disabled style="opacity:.4;cursor:not-allowed;"'}>Continuar</button>
+</div></div>`;
+body.querySelectorAll(".slot[data-time]").forEach(b => b.addEventListener("click", () => { booking.time = b.dataset.time; renderSlots(); }));
+document.getElementById("backBtn").addEventListener("click", () => { booking.step = 2; renderStep(); });
+document.getElementById("nextBtn").addEventListener("click", () => { if (booking.time) { booking.step = 4; renderStep(); } });
+}
+
+/* Etapa 4 — formulário */
+function formatPhone(v) {
+const d = v.replace(/\D/g, "").slice(0, 11);
+if (d.length <= 2) return d;
+if (d.length <= 7) return `(${d.slice(0,2)}) ${d.slice(2)}`;
+return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+}
+function renderForm() {
+body.innerHTML = `<form class="fade-in" id="clientForm" novalidate>${stepHeader(4, "Seus dados", "Usamos seu WhatsApp apenas para confirmar o horário.")}
+<div class="field-bf">
+<label for="fName">Nome completo</label>
+<input id="fName" name="name" autocomplete="name" placeholder="Ex.: João da Silva" value="${sanitizeText(booking.name)}">
+<span class="helper">Como você quer ser chamado na barbearia.</span>
+<span class="err" id="eName"></span>
+</div>
+<div class="field-bf">
+<label for="fPhone">Número de WhatsApp</label>
+<input id="fPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="(11) 91234-5678" value="${sanitizeText(booking.phone)}">
+<span class="helper">Com DDD. Formato automático.</span>
+<span class="err" id="ePhone"></span>
+</div>
+<div class="field-bf">
+<label for="fSvc">Serviço escolhido</label>
+<input id="fSvc" value="${sanitizeText(booking.service.name)} • ${money(booking.service.price)} (exemplo)" readonly>
+</div>
+<div class="row between" style="margin-top:12px;">
+<button type="button" class="btn-ghost" id="backBtn">Voltar</button>
+<button type="submit" class="btn-gold">Revisar agendamento</button>
+</div></form>`;
+const phone = document.getElementById("fPhone");
+phone.addEventListener("input", () => { phone.value = formatPhone(phone.value); });
+document.getElementById("backBtn").addEventListener("click", () => { booking.step = 3; renderStep(); });
+document.getElementById("clientForm").addEventListener("submit", e => {
+e.preventDefault();
+const name = document.getElementById("fName");
+const ph = document.getElementById("fPhone");
+const eName = document.getElementById("eName"), ePhone = document.getElementById("ePhone");
+let ok = true;
+const nm = name.value.trim();
+if (nm.length < 3 || nm.split(/\s+/).length < 2) { eName.textContent = "Informe nome e sobrenome (mínimo 3 letras)."; name.setAttribute("aria-invalid","true"); ok = false; }
+else { eName.textContent = ""; name.removeAttribute("aria-invalid"); }
+const digits = ph.value.replace(/\D/g, "");
+if (digits.length < 10 || digits.length > 11) { ePhone.textContent = "Digite um WhatsApp válido com DDD (10 ou 11 dígitos)."; ph.setAttribute("aria-invalid","true"); ok = false; }
+else { ePhone.textContent = ""; ph.removeAttribute("aria-invalid"); }
+if (!ok) { window.skipUI.toast("Revise os campos destacados.", { type: "error" }); return; }
+booking.name = nm; booking.phone = ph.value;
+booking.step = 5; renderStep();
+});
+}
+
+/* Etapa 5 — resumo + spinner */
+function renderSummary() {
+body.innerHTML = `<div class="fade-in">${stepHeader(5, "Resumo do agendamento", "Confira antes de confirmar.")}
+<div class="summary-card">
+<div class="summary-row"><span>Cliente</span><strong>${sanitizeText(booking.name)}</strong></div>
+<div class="summary-row"><span>Serviço</span><strong>${sanitizeText(booking.service.name)}</strong></div>
+<div class="summary-row"><span>Data</span><strong style="text-transform:capitalize;">${sanitizeText(fmtBR(booking.date))}</strong></div>
+<div class="summary-row"><span>Horário</span><strong>${booking.time}</strong></div>
+<div class="summary-row" style="border-bottom:none;"><span>Preço (exemplo)</span><strong class="gold">${money(booking.service.price)}</strong></div>
+</div>
+<div class="row between" style="margin-top:18px;">
+<button class="btn-ghost" id="backBtn" ${'' }>Voltar</button>
+<button class="btn-gold" id="confirmBtn">CONFIRMAR AGENDAMENTO</button>
+</div>
+<p class="helper" style="margin-top:12px;">Protótipo: nada é cobrado e o agendamento fica apenas nesta sessão.</p>
+</div>`;
+document.getElementById("backBtn").addEventListener("click", () => { booking.step = 4; renderStep(); });
+document.getElementById("confirmBtn").addEventListener("click", confirmBooking);
+}
+
+function confirmBooking() {
+const btn = document.getElementById("confirmBtn");
+btn.disabled = true;
+btn.innerHTML = `<span class="spinner"></span>Confirmando...`;
+setTimeout(() => {
+const record = {
+id: "BF-" + Math.random().toString(36).slice(2,7).toUpperCase(),
+name: booking.name, phone: booking.phone,
+service: booking.service.name, price: booking.service.price,
+date: fmtDateKey(booking.date), time: booking.time
+};
+// TODO Supabase: insert com checagem de duplicidade no servidor (RLS + UNIQUE).
+if (!saveBooking(record)) {
+window.skipUI.toast("Este horário acabou de ser ocupado. Escolha outro.", { type: "error" });
+booking.step = 3; booking.time = null; renderStep(); return;
+}
+booking.confirmed = record;
+booking.step = 6; renderStep();
+window.skipUI.toast("Agendamento registrado no protótipo!", { type: "success" });
+}, 1400);
+}
+
+/* Etapa 6 — sucesso */
+function renderSuccess() {
+const r = booking.confirmed;
+const msg = `Olá! Meu nome é ${r.name}. Gostaria de confirmar meu agendamento: ${r.service} no dia ${fmtBR(booking.date)} às ${r.time}.`;
+const link = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+body.innerHTML = `<div class="fade-in" style="text-align:center;">
+<div class="success-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" style="stroke-width:2.2;"><path d="M20 6L9 17l-5-5"/></svg></div>
+<h3 class="serif" style="margin:0 0 6px; font-size:1.4rem;">Agendamento registrado</h3>
+<p class="muted" style="margin:0 0 16px;">Código <strong class="gold">${r.id}</strong></p>
+<div class="summary-card" style="text-align:left;">
+<div class="summary-row"><span>Cliente</span><strong>${sanitizeText(r.name)}</strong></div>
+<div class="summary-row"><span>Serviço</span><strong>${sanitizeText(r.service)}</strong></div>
+<div class="summary-row"><span>Data</span><strong style="text-transform:capitalize;">${sanitizeText(fmtBR(booking.date))}</strong></div>
+<div class="summary-row" style="border-bottom:none;"><span>Horário</span><strong>${r.time}</strong></div>
+</div>
+<div class="notice" style="margin:16px 0; text-align:left;">O agendamento foi registrado no protótipo. A mensagem do WhatsApp <strong>não é a confirmação oficial</strong>; ela apenas facilita o contato com o barbeiro.</div>
+<a class="btn-gold" href="${link}" target="_blank" rel="noopener" style="display:inline-block; text-decoration:none; width:100%;">Falar com o barbeiro no WhatsApp</a>
+<div class="row" style="margin-top:12px;">
+<button class="btn-ghost" id="copyBtn" style="flex:1;">Copiar resumo</button>
+<button class="btn-ghost" data-close-booking style="flex:1;">Fechar</button>
+</div>
+</div>`;
+bookingDialog.querySelector("[data-close-booking]").addEventListener("click", () => bookingDialog.close(), { once: true });
+document.getElementById("copyBtn").addEventListener("click", () => {
+const txt = `BarberFlow • ${r.id}\n${r.name} • ${r.service}\n${fmtBR(booking.date)} às ${r.time}\n(Protótipo — não é confirmação oficial)`;
+navigator.clipboard?.writeText(txt).then(() => window.skipUI.toast("Resumo copiado!", { type: "success" }))
+.catch(() => window.skipUI.toast("Não foi possível copiar.", { type: "error" }));
+});
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+document.addEventListener("DOMContentLoaded", () => {
+renderPortfolio();
+renderServices();
+const header = document.getElementById("siteHeader");
+const onScroll = () => header.classList.toggle("scrolled", window.scrollY > 8);
+window.addEventListener("scroll", onScroll, { passive: true });
+onScroll();
+const revealEls = document.querySelectorAll(".section .shell-container, .features-strip .shell-container, .footer-bf .shell-container");
+revealEls.forEach(el => el.classList.add("reveal"));
+const svcItems = document.querySelectorAll(".svc-item");
+if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+const sio = new IntersectionObserver(entries => entries.forEach(en => {
+if (en.isIntersecting) { en.target.classList.add("in"); sio.unobserve(en.target); }
+}), { threshold: 0.15 });
+svcItems.forEach((el, i) => { el.style.transitionDelay = (i % 3) * 0.1 + "s"; sio.observe(el); });
+} else {
+svcItems.forEach(el => el.classList.add("in"));
+}
+if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+const io = new IntersectionObserver(entries => entries.forEach(en => {
+if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); }
+}), { threshold: 0.12 });
+revealEls.forEach(el => io.observe(el));
+} else {
+revealEls.forEach(el => el.classList.add("in"));
+}
+});
+</script>
+</body>
+</html>
